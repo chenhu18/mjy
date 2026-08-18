@@ -1,0 +1,823 @@
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>涟水模架园园区供电拓扑查询台账</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f0f2f5; color: #333; min-height: 100vh;
+        }
+
+        /* ===== 头部 ===== */
+        .header {
+            background: linear-gradient(135deg, #1a3a5c 0%, #0056b3 50%, #0077cc 100%);
+            color: white; padding: 16px 24px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+            box-shadow: 0 2px 12px rgba(0,86,179,0.3);
+            position: sticky; top: 0; z-index: 100;
+        }
+        .header h1 { font-size: 1.15em; font-weight: 600; letter-spacing: 0.5px; }
+        .header h1 small { font-size: 0.75em; opacity: 0.75; font-weight: 400; display: block; margin-top: 2px; }
+        .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* ===== 按钮 ===== */
+        .btn {
+            padding: 7px 16px; border: none; border-radius: 6px; cursor: pointer;
+            font-size: 0.82em; font-family: inherit; font-weight: 500;
+            transition: all 0.2s ease; user-select: none;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: white; color: #0056b3; font-weight: 600; }
+        .btn-primary:hover { background: #e8f0fe; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-success:hover { background: #218838; box-shadow: 0 2px 8px rgba(40,167,69,0.3); }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-danger:hover { background: #c82333; box-shadow: 0 2px 8px rgba(220,53,69,0.3); }
+        .btn-edit { background: #ffc107; color: #333; }
+        .btn-edit:hover { background: #e0a800; }
+        .btn-sm { padding: 4px 10px; font-size: 0.75em; border-radius: 4px; }
+        .btn-ghost { background: transparent; color: #6c757d; border: 1px solid #dee2e6; }
+        .btn-ghost:hover { background: #f8f9fa; }
+
+        /* ===== 状态栏 ===== */
+        .status-bar {
+            margin: 12px 20px 0; padding: 10px 16px; border-radius: 8px;
+            font-size: 0.85em; display: none;
+            background: #e8f4fd; color: #0056b3; border: 1px solid #b8daff;
+        }
+        .status-bar.active { display: block; }
+
+        /* ===== 统计栏 ===== */
+        .stats-bar {
+            margin: 12px 20px; display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+        }
+        .stat-card {
+            background: white; border-radius: 10px; padding: 14px 12px;
+            text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            border: 1px solid #eee; transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .stat-value { font-size: 1.35em; font-weight: 700; color: #0056b3; }
+        .stat-value.warning { color: #dc3545; }
+        .stat-value.success { color: #28a745; }
+        .stat-label { font-size: 0.7em; color: #999; margin-top: 4px; letter-spacing: 0.3px; }
+
+        /* ===== 区域标题 ===== */
+        .zone-title {
+            color: #1a3a5c; font-size: 1.05em; font-weight: 600;
+            padding: 0 20px; margin: 20px 0 10px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .zone-title::before {
+            content: ''; display: inline-block; width: 4px; height: 18px;
+            background: #0056b3; border-radius: 2px;
+        }
+
+        /* ===== 变压器卡片网格 ===== */
+        .transformer-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 14px; padding: 0 20px 20px;
+        }
+
+        /* ===== 变压器卡片 ===== */
+        .transformer-card {
+            background: white; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            border: 1px solid #e8e8e8;
+            overflow: hidden; transition: box-shadow 0.25s;
+        }
+        .transformer-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+
+        .t-header {
+            padding: 12px 14px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #f0f0f0;
+            gap: 8px; flex-wrap: wrap;
+        }
+        .t-header-left { display: flex; align-items: center; gap: 8px; }
+        .t-header-left .status-dot { font-size: 1em; }
+        .t-header-left .tr-name { font-weight: 600; font-size: 0.9em; }
+        .t-header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .t-header-right .company-count { color: #888; font-size: 0.78em; }
+        .t-header-right .tr-capacity { font-size: 1.2em; color: #0056b3; font-weight: 700; }
+        .t-header-right .status-badge {
+            font-size: 0.75em; padding: 3px 10px; border-radius: 20px;
+            color: white; font-weight: 600; letter-spacing: 0.3px;
+        }
+        .status-badge.enabled { background: #28a745; }
+        .status-badge.stopped { background: #6c757d; }
+
+        .card-actions { display: flex; gap: 4px; }
+        .card-actions .btn-sm { padding: 3px 8px; font-size: 0.7em; }
+
+        /* ===== 企业项 ===== */
+        .company-item {
+            padding: 10px 14px; border-bottom: 1px solid #f5f5f5;
+            transition: background 0.15s;
+        }
+        .company-item:last-child { border-bottom: none; }
+        .company-item.power-on { background: #f0faf3; }
+        .company-item.power-off { background: #fef2f2; }
+        .company-item.power-on:hover { background: #e6f5ea; }
+        .company-item.power-off:hover { background: #fde8e8; }
+
+        .company-row { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; }
+        .company-name { font-weight: 600; font-size: 0.82em; color: #2c3e50; }
+        .company-name .building-tag {
+            display: inline-block; background: #e8f0fe; color: #0056b3;
+            padding: 1px 6px; border-radius: 3px; font-size: 0.85em;
+            margin-right: 4px; font-weight: 600;
+        }
+
+        .company-details {
+            display: flex; flex-wrap: wrap; gap: 4px 14px;
+            font-size: 0.78em;
+        }
+        .company-detail {
+            display: flex; align-items: center; gap: 4px; color: #666;
+        }
+        .company-detail .label { color: #999; }
+        .company-detail .val { font-weight: 600; }
+        .company-detail .val.blue { color: #0056b3; }
+        .company-detail .val.cyan { color: #17a2b8; }
+        .company-detail .val.green { color: #28a745; }
+        .company-detail .val.red { color: #dc3545; }
+        .company-detail .val.mono { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; color: #666; }
+
+        .company-empty {
+            padding: 20px; text-align: center; color: #bbb;
+            font-size: 0.82em; font-style: italic;
+        }
+
+        /* ===== 模态框 ===== */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.45);
+            z-index: 1000; justify-content: center; align-items: center;
+            backdrop-filter: blur(2px);
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white; border-radius: 12px; padding: 20px 24px;
+            width: 400px; max-width: 92%;
+            box-shadow: 0 16px 40px rgba(0,0,0,0.2);
+            animation: modalIn 0.25s ease;
+        }
+        @keyframes modalIn {
+            from { opacity: 0; transform: translateY(20px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .modal h2 { margin: 0 0 16px; color: #1a3a5c; font-size: 1.05em; font-weight: 600; }
+        .modal h2.danger { color: #dc3545; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label {
+            display: block; margin-bottom: 5px; color: #555;
+            font-weight: 500; font-size: 0.82em;
+        }
+        .form-group input, .form-group select {
+            width: 100%; padding: 8px 10px; border: 1px solid #d9d9d9;
+            border-radius: 6px; font-size: 0.85em; font-family: inherit;
+            transition: border-color 0.2s; background: white;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none; border-color: #0056b3;
+            box-shadow: 0 0 0 3px rgba(0,86,179,0.1);
+        }
+        .modal-actions {
+            display: flex; gap: 8px; justify-content: flex-end;
+            margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0;
+        }
+        .modal-actions .btn { padding: 7px 18px; font-size: 0.82em; }
+
+        .confirm-msg { margin: 8px 0 4px; color: #666; font-size: 0.88em; line-height: 1.5; }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 640px) {
+            .header { padding: 12px 16px; }
+            .header h1 { font-size: 1em; }
+            .stats-bar { margin: 10px 12px; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .stat-card { padding: 10px; }
+            .stat-value { font-size: 1.1em; }
+            .transformer-grid { grid-template-columns: 1fr; padding: 0 12px 12px; gap: 10px; }
+            .zone-title { padding: 0 12px; }
+            .status-bar { margin: 10px 12px 0; }
+            .modal { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>⚡ 涟水模架园园区供电拓扑查询台账</h1>
+        <small>变压器挂载企业 · 电表编号 · 容量档案</small>
+    </div>
+    <div class="header-actions">
+        <button class="btn btn-primary" id="toggleEditBtn" onclick="toggleEditMode()">✏️ 编辑模式</button>
+        <button class="btn btn-success" id="addTransformerBtn" style="display:none;" onclick="openTransformerModal(null)">＋ 新增变压器</button>
+        <button class="btn btn-primary" onclick="saveToFile()">💾 保存</button>
+    </div>
+</div>
+
+<div class="status-bar" id="statusBar">
+    📝 编辑模式已开启 — 可新增/编辑/删除变压器和企业。修改后点击「保存」下载更新文件。
+</div>
+
+<div class="stats-bar" id="statsBar"></div>
+
+<div id="appContainer"></div>
+
+<!-- ===== 变压器模态框 ===== -->
+<div class="modal-overlay" id="transformerModal">
+    <div class="modal">
+        <h2 id="trModalTitle">编辑变压器</h2>
+        <input type="hidden" id="trEditId">
+        <div class="form-group">
+            <label for="trZone">所属区域</label>
+            <select id="trZone">
+                <option value="A">A 区</option>
+                <option value="B">B 区</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="trName">变压器名称</label>
+            <input type="text" id="trName" placeholder="如：1号变压器">
+        </div>
+        <div class="form-group">
+            <label for="trCapacity">容量 (kVA)</label>
+            <input type="number" id="trCapacity" placeholder="如：800">
+        </div>
+        <div class="form-group">
+            <label for="trStatus">状态</label>
+            <select id="trStatus">
+                <option value="enabled">已启用</option>
+                <option value="stopped">报停</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal('transformerModal')">取消</button>
+            <button class="btn btn-success" onclick="saveTransformer()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 企业模态框 ===== -->
+<div class="modal-overlay" id="companyModal">
+    <div class="modal">
+        <h2 id="cpModalTitle">编辑企业</h2>
+        <input type="hidden" id="cpEditId">
+        <input type="hidden" id="cpTrId">
+        <div class="form-group">
+            <label for="cpBuilding">楼栋号</label>
+            <input type="text" id="cpBuilding" placeholder="如：B1">
+        </div>
+        <div class="form-group">
+            <label for="cpName">企业名称</label>
+            <input type="text" id="cpName" placeholder="如：某某科技有限公司">
+        </div>
+        <div class="form-group">
+            <label for="cpMeter">电表编号</label>
+            <input type="text" id="cpMeter" placeholder="如：B01-00001">
+        </div>
+        <div class="form-group">
+            <label for="cpInstallCap">初装容量 (kVA)</label>
+            <input type="number" id="cpInstallCap" placeholder="如：100">
+        </div>
+        <div class="form-group">
+            <label for="cpFeeCap">计费容量 (kVA)</label>
+            <input type="number" id="cpFeeCap" placeholder="0 值允许">
+        </div>
+        <div class="form-group">
+            <label for="cpPowerStatus">通电状态</label>
+            <select id="cpPowerStatus">
+                <option value="">未设置</option>
+                <option value="on">已通电</option>
+                <option value="off">未通电</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal('companyModal')">取消</button>
+            <button class="btn btn-success" onclick="saveCompany()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 删除确认模态框 ===== -->
+<div class="modal-overlay" id="deleteModal">
+    <div class="modal">
+        <h2 class="danger">⚠️ 确认删除</h2>
+        <p class="confirm-msg" id="deleteMsg"></p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal('deleteModal')">取消</button>
+            <button class="btn btn-danger" id="confirmDeleteBtn">确定删除</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== 默认数据 ====================
+var editMode = false;
+var appData = null;
+var ZONES = ['A', 'B'];
+
+const EMBEDDED_DATA = {
+    "version": "1.0",
+    "updateTime": "2026/5/23 21:29:19",
+    "zones": {
+        "A": [],
+        "B": [
+            {
+                "id": "tr_b1",
+                "name": "1号变压器",
+                "capacity": 500,
+                "status": "enabled",
+                "companies": [
+                    { "id": "cp_b1_1", "building": "B1", "name": "淮安宏尚源机械有限公司", "meter": "B01-00001", "installCap": 100, "feeCap": 100, "powerStatus": "on" },
+                    { "id": "cp_b1_2", "building": "B2", "name": "纳多精密机械(淮安)有限公司", "meter": "B01-00002", "installCap": 250, "feeCap": 250, "powerStatus": "on" },
+                    { "id": "cp_b1_3", "building": "B18-2", "name": "淮安米之梦科技有限公司", "meter": "B01-00003", "installCap": 50, "feeCap": 30, "powerStatus": "on" },
+                    { "id": "cp_b1_4", "building": "B19-2", "name": "淮安家家宜科技有限公司", "meter": "B01-00004", "installCap": 50, "feeCap": 25, "powerStatus": "on" },
+                    { "id": "cp_b1_5", "building": "B14", "name": "淮安多倍机电设备有限公司", "meter": "B01-00005", "installCap": 50, "feeCap": 35, "powerStatus": "on" },
+                    { "id": "cp_b1_6", "building": "B12-1", "name": "淮安日日欣电子科技有限公司", "meter": "B01-00006", "installCap": 50, "feeCap": 30, "powerStatus": "on" },
+                    { "id": "cp_b1_7", "building": "B12-2", "name": "淮安日日欣电子科技有限公司", "meter": "B01-00007", "installCap": 100, "feeCap": 0, "powerStatus": "off" },
+                    { "id": "id_1779542927588_cd2t5k", "building": "", "name": "办公室", "meter": "1", "installCap": 10, "feeCap": 0, "powerStatus": "on" }
+                ]
+            },
+            {
+                "id": "tr_b2",
+                "name": "2号变压器",
+                "capacity": 800,
+                "status": "stopped",
+                "companies": [
+                    { "id": "cp_b2_1", "building": "C5-1", "name": "淮安帕米尔科技有限公司", "meter": "B02-00001", "installCap": 150, "feeCap": 150, "powerStatus": "off" },
+                    { "id": "cp_b2_2", "building": "C5-2", "name": "淮安建之瑞科技有限公司", "meter": "B02-00002", "installCap": 100, "feeCap": 100, "powerStatus": "on" },
+                    { "id": "cp_b2_3", "building": "C5-3", "name": "淮安季季丰科技有限公司", "meter": "B02-00003", "installCap": 50, "feeCap": 25, "powerStatus": "on" },
+                    { "id": "cp_b2_4", "building": "C1-2", "name": "淮安瑞力科技有限公司", "meter": "B02-00004", "installCap": 50, "feeCap": 25, "powerStatus": "on" },
+                    { "id": "cp_b2_5", "building": "C1-3", "name": "淮安苏高科技有限公司", "meter": "B02-00005", "installCap": 50, "feeCap": 25, "powerStatus": "on" },
+                    { "id": "id_1779460365710_6jwwct", "building": "", "name": "门卫室", "meter": "1", "installCap": 30, "feeCap": 0, "powerStatus": "on" }
+                ]
+            },
+            {
+                "id": "id_1779466622574_vruc7z",
+                "name": "3号变压器",
+                "capacity": 800,
+                "status": "stopped",
+                "companies": []
+            }
+        ]
+    }
+};
+
+// ==================== 保存文件 ====================
+async function saveToFile() {
+    try {
+        appData.updateTime = new Date().toLocaleString();
+        var dataStr = JSON.stringify(appData, null, 4);
+        var html = document.documentElement.outerHTML;
+        html = html.replace(/const EMBEDDED_DATA = \{[\s\S]*?\};/, "const EMBEDDED_DATA = " + dataStr + ";");
+        var blob = new Blob([html], { type: 'text/html' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = '涟水模架园园区供电拓扑查询台账_优化版.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    } catch(e) {
+        alert('保存失败: ' + e.message);
+    }
+}
+
+// ==================== 数据管理 ====================
+function generateId() {
+    return 'id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+}
+
+// ==================== 渲染 ====================
+function render() {
+    var container = document.getElementById('appContainer');
+    container.innerHTML = '';
+    updateStats();
+
+    ZONES.forEach(function(zone) {
+        var zoneData = appData.zones[zone];
+        if (!zoneData || zoneData.length === 0) return;
+
+        var zoneTitle = document.createElement('h2');
+        zoneTitle.className = 'zone-title';
+        zoneTitle.textContent = zone + '区厂房供电档案';
+        container.appendChild(zoneTitle);
+
+        var grid = document.createElement('div');
+        grid.className = 'transformer-grid';
+
+        zoneData.forEach(function(tr) {
+            var card = document.createElement('div');
+            card.className = 'transformer-card';
+            card.setAttribute('data-tr-id', tr.id);
+
+            var statusIcon = tr.status === 'stopped' ? '🔴' : '🟢';
+            var statusBg = tr.status === 'stopped' ? '#6c757d' : '#28a745';
+            var statusText = tr.status === 'stopped' ? '报停' : '已启用';
+            var cpCount = tr.companies ? tr.companies.length : 0;
+
+            var headerHtml =
+                '<div class="t-header">' +
+                    '<div class="t-header-left">' +
+                        '<span class="status-dot">' + statusIcon + '</span>' +
+                        '<span class="tr-name">' + escapeHtml(tr.name) + '</span>' +
+                    '</div>' +
+                    '<div class="t-header-right">' +
+                        '<span class="company-count">(' + cpCount + '家企业)</span>' +
+                        '<span class="tr-capacity">' + tr.capacity + ' kVA</span>' +
+                        '<span class="status-badge ' + tr.status + '">' + statusText + '</span>' +
+                        '<div class="card-actions" id="cardActions_' + tr.id + '"></div>' +
+                    '</div>' +
+                '</div>';
+
+            card.innerHTML = headerHtml;
+
+            if (cpCount > 0) {
+                tr.companies.forEach(function(cp) {
+                    var item = document.createElement('div');
+                    item.className = 'company-item';
+                    item.setAttribute('data-cp-id', cp.id);
+                    if (cp.powerStatus === 'on') item.classList.add('power-on');
+                    else if (cp.powerStatus === 'off') item.classList.add('power-off');
+
+                    var displayName = cp.building ? cp.building + ' ' + cp.name : cp.name;
+                    var powerIcon = cp.powerStatus === 'on' ? '🟢' : (cp.powerStatus === 'off' ? '🔴' : '⚪');
+                    var powerText = cp.powerStatus === 'on' ? '已通电' : (cp.powerStatus === 'off' ? '未通电' : '未设置');
+                    var powerColor = cp.powerStatus === 'on' ? 'green' : (cp.powerStatus === 'off' ? 'red' : '');
+
+                    item.innerHTML =
+                        '<div class="company-row">' +
+                            '<span class="company-name">' +
+                                (cp.building ? '<span class="building-tag">' + escapeHtml(cp.building) + '</span>' : '') +
+                                escapeHtml(cp.name) +
+                            '</span>' +
+                            '<span class="card-actions" id="cpActions_' + cp.id + '"></span>' +
+                        '</div>' +
+                        '<div class="company-details">' +
+                            '<span class="company-detail"><span class="label">电表</span><span class="val mono">' + escapeHtml(cp.meter) + '</span></span>' +
+                            '<span class="company-detail"><span class="label">初装</span><span class="val blue">' + cp.installCap + ' kVA</span></span>' +
+                            '<span class="company-detail"><span class="label">计费</span><span class="val cyan">' + cp.feeCap + ' kVA</span></span>' +
+                            '<span class="company-detail"><span class="label">状态</span><span class="val ' + powerColor + '">' + powerIcon + ' ' + powerText + '</span></span>' +
+                        '</div>';
+
+                    card.appendChild(item);
+                });
+            } else {
+                card.innerHTML += '<div class="company-empty">暂无关联企业</div>';
+            }
+
+            grid.appendChild(card);
+        });
+
+        container.appendChild(grid);
+    });
+
+    renderEditButtons();
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderEditButtons() {
+    var sb = document.getElementById('statusBar');
+    var ab = document.getElementById('addTransformerBtn');
+    if (!editMode) {
+        if (sb) sb.classList.remove('active');
+        if (ab) ab.style.display = 'none';
+        return;
+    }
+    if (sb) sb.classList.add('active');
+    if (ab) ab.style.display = 'inline-block';
+
+    document.querySelectorAll('.transformer-card').forEach(function(card) {
+        var trId = card.getAttribute('data-tr-id');
+        var actionsDiv = document.getElementById('cardActions_' + trId);
+        if (!actionsDiv) return;
+        actionsDiv.innerHTML =
+            '<button class="btn btn-sm btn-success" onclick="event.stopPropagation(); openCompanyModal(\'' + trId + '\')">＋企业</button>' +
+            '<button class="btn btn-sm btn-edit" onclick="event.stopPropagation(); openTransformerEdit(\'' + trId + '\')">编辑</button>' +
+            '<button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); confirmDeleteTransformer(\'' + trId + '\')">删除</button>';
+    });
+
+    document.querySelectorAll('.company-item').forEach(function(item) {
+        var cpId = item.getAttribute('data-cp-id');
+        if (!cpId) return;
+        var actionsDiv = document.getElementById('cpActions_' + cpId);
+        if (!actionsDiv) return;
+        actionsDiv.innerHTML =
+            '<button class="btn btn-sm btn-edit" onclick="event.stopPropagation(); openCompanyEdit(\'' + cpId + '\')">编辑</button>' +
+            '<button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); confirmDeleteCompany(\'' + cpId + '\')">删除</button>';
+    });
+}
+
+function updateStats() {
+    var totalTr = 0, totalCp = 0, totalTrCap = 0, totalInstallCap = 0, totalFeeCap = 0;
+    ZONES.forEach(function(zone) {
+        (appData.zones[zone] || []).forEach(function(tr) {
+            totalTr++;
+            if (tr.status !== 'stopped') {
+                totalTrCap += tr.capacity || 0;
+            }
+            (tr.companies || []).forEach(function(cp) {
+                totalCp++;
+                totalInstallCap += cp.installCap || 0;
+                totalFeeCap += cp.feeCap || 0;
+            });
+        });
+    });
+
+    var installRate = totalTrCap > 0 ? (totalInstallCap / totalTrCap * 100).toFixed(1) : '0.0';
+    var feeRate = totalTrCap > 0 ? (totalFeeCap / totalTrCap * 100).toFixed(1) : '0.0';
+
+    var installColor = totalInstallCap > totalTrCap ? 'warning' : 'success';
+    var feeColor = totalFeeCap > totalTrCap ? 'warning' : 'success';
+
+    document.getElementById('statsBar').innerHTML =
+        '<div class="stat-card"><div class="stat-value">' + totalTr + '</div><div class="stat-label">变压器总数</div></div>' +
+        '<div class="stat-card"><div class="stat-value">' + totalCp + '</div><div class="stat-label">关联企业数</div></div>' +
+        '<div class="stat-card"><div class="stat-value">' + totalTrCap.toLocaleString() + ' <span style="font-size:0.7em;font-weight:400;color:#999;">kVA</span></div><div class="stat-label">变压器启用容量</div></div>' +
+        '<div class="stat-card"><div class="stat-value">' + totalInstallCap.toLocaleString() + ' <span style="font-size:0.7em;font-weight:400;color:#999;">kVA</span></div><div class="stat-label">初装总量</div></div>' +
+        '<div class="stat-card"><div class="stat-value">' + totalFeeCap.toLocaleString() + ' <span style="font-size:0.7em;font-weight:400;color:#999;">kVA</span></div><div class="stat-label">计费总量</div></div>' +
+        '<div class="stat-card"><div class="stat-value ' + installColor + '">' + installRate + '%</div><div class="stat-label">初装使用率</div></div>' +
+        '<div class="stat-card"><div class="stat-value ' + feeColor + '">' + feeRate + '%</div><div class="stat-label">计费使用率</div></div>';
+}
+
+// ==================== 编辑模式 ====================
+function toggleEditMode() {
+    editMode = !editMode;
+    var btn = document.getElementById('toggleEditBtn');
+    if (editMode) {
+        btn.textContent = '✅ 完成编辑';
+        btn.style.background = '#28a745';
+        btn.style.color = 'white';
+    } else {
+        btn.textContent = '✏️ 编辑模式';
+        btn.style.background = 'white';
+        btn.style.color = '#0056b3';
+    }
+    render();
+}
+
+// ==================== 变压器 CRUD ====================
+function openTransformerModal(trId) {
+    document.getElementById('trEditId').value = trId || '';
+    document.getElementById('trModalTitle').textContent = trId ? '编辑变压器' : '新增变压器';
+    if (trId) {
+        var tr = findTransformer(trId);
+        if (tr) {
+            document.getElementById('trZone').value = getZoneByTrId(trId);
+            document.getElementById('trName').value = tr.name;
+            document.getElementById('trCapacity').value = tr.capacity;
+            document.getElementById('trStatus').value = tr.status || 'enabled';
+        }
+    } else {
+        document.getElementById('trName').value = '';
+        document.getElementById('trCapacity').value = '';
+        document.getElementById('trStatus').value = 'enabled';
+    }
+    if (!trId) {
+        var maxNo = 0;
+        ZONES.forEach(function(zone) {
+            (appData.zones[zone] || []).forEach(function(t) {
+                var m = t.name.match(/^(\d+)号变压器$/);
+                if (m) maxNo = Math.max(maxNo, parseInt(m[1]));
+            });
+        });
+        document.getElementById('trName').value = (maxNo + 1) + '号变压器';
+    }
+    document.getElementById('transformerModal').classList.add('active');
+}
+
+function openTransformerEdit(trId) { openTransformerModal(trId); }
+
+function saveTransformer() {
+    var editId = document.getElementById('trEditId').value;
+    var zone = document.getElementById('trZone').value;
+    var name = document.getElementById('trName').value.trim();
+    var capacity = parseInt(document.getElementById('trCapacity').value) || 0;
+    var status = document.getElementById('trStatus').value;
+
+    if (!name || !capacity) { alert('请填写完整信息'); return; }
+
+    if (editId) {
+        var tr = findTransformer(editId);
+        if (tr) {
+            var oldZone = getZoneByTrId(editId);
+            tr.name = name;
+            tr.capacity = capacity;
+            tr.status = status;
+            if (oldZone !== zone) {
+                appData.zones[oldZone] = appData.zones[oldZone].filter(function(t) { return t.id !== editId; });
+                appData.zones[zone].push(tr);
+            }
+        }
+    } else {
+        if (!appData.zones[zone]) appData.zones[zone] = [];
+        appData.zones[zone].push({ id: generateId(), name: name, capacity: capacity, status: status, companies: [] });
+    }
+
+    appData.updateTime = new Date().toLocaleString();
+    render();
+}
+
+function confirmDeleteTransformer(trId) {
+    var tr = findTransformer(trId);
+    document.getElementById('deleteMsg').textContent = '确定要删除变压器「' + (tr ? tr.name : trId) + '」及其所有关联企业吗？此操作不可恢复。';
+    document.getElementById('deleteModal').classList.add('active');
+    document.getElementById('confirmDeleteBtn').onclick = function() {
+        deleteTransformer(trId);
+        closeModal('deleteModal');
+    };
+}
+
+function deleteTransformer(trId) {
+    var zone = getZoneByTrId(trId);
+    appData.zones[zone] = appData.zones[zone].filter(function(t) { return t.id !== trId; });
+    render();
+}
+
+// ==================== 企业 CRUD ====================
+function openCompanyModal(trId, cpId) {
+    document.getElementById('cpEditId').value = cpId || '';
+    document.getElementById('cpTrId').value = trId;
+    document.getElementById('cpModalTitle').textContent = cpId ? '编辑企业' : '新增企业';
+
+    if (cpId) {
+        var cp = findCompany(trId, cpId);
+        if (cp) {
+            document.getElementById('cpBuilding').value = cp.building || '';
+            document.getElementById('cpName').value = cp.name;
+            document.getElementById('cpMeter').value = cp.meter;
+            document.getElementById('cpInstallCap').value = cp.installCap;
+            document.getElementById('cpFeeCap').value = cp.feeCap;
+            document.getElementById('cpPowerStatus').value = cp.powerStatus || '';
+        }
+    } else {
+        document.getElementById('cpBuilding').value = '';
+        document.getElementById('cpName').value = '';
+        document.getElementById('cpMeter').value = '';
+        document.getElementById('cpInstallCap').value = '';
+        document.getElementById('cpFeeCap').value = '';
+        document.getElementById('cpPowerStatus').value = '';
+    }
+    document.getElementById('companyModal').classList.add('active');
+}
+
+function openCompanyEdit(cpId) {
+    var cp = findCompanyById(cpId);
+    if (cp) openCompanyModal(cp.trId, cpId);
+}
+
+function saveCompany() {
+    var editId = document.getElementById('cpEditId').value;
+    var trId = document.getElementById('cpTrId').value;
+    var building = document.getElementById('cpBuilding').value.trim();
+    var name = document.getElementById('cpName').value.trim();
+    var meter = document.getElementById('cpMeter').value.trim();
+    var installCap = parseInt(document.getElementById('cpInstallCap').value) || 0;
+    var feeCap = parseInt(document.getElementById('cpFeeCap').value) || 0;
+    var powerStatus = document.getElementById('cpPowerStatus').value;
+
+    if (!name || !meter) { alert('请填写企业名称和电表编号'); return; }
+
+    var tr = findTransformer(trId);
+    if (!tr) return;
+    if (!tr.companies) tr.companies = [];
+
+    if (editId) {
+        var cp = findCompany(trId, editId);
+        if (cp) {
+            cp.building = building;
+            cp.name = name;
+            cp.meter = meter;
+            cp.installCap = installCap;
+            cp.feeCap = feeCap;
+            cp.powerStatus = powerStatus;
+        }
+    } else {
+        tr.companies.push({ id: generateId(), building: building, name: name, meter: meter, installCap: installCap, feeCap: feeCap, powerStatus: powerStatus });
+    }
+
+    appData.updateTime = new Date().toLocaleString();
+    closeModal('companyModal');
+    render();
+}
+
+function confirmDeleteCompany(cpId) {
+    var cp = findCompanyById(cpId);
+    document.getElementById('deleteMsg').textContent = '确定要删除企业「' + (cp ? cp.name : cpId) + '」吗？此操作不可恢复。';
+    document.getElementById('deleteModal').classList.add('active');
+    document.getElementById('confirmDeleteBtn').onclick = function() {
+        deleteCompany(cpId);
+        closeModal('deleteModal');
+    };
+}
+
+function deleteCompany(cpId) {
+    var cp = findCompanyById(cpId);
+    if (cp) {
+        var tr = findTransformer(cp.trId);
+        if (tr && tr.companies) {
+            tr.companies = tr.companies.filter(function(c) { return c.id !== cpId; });
+        }
+    }
+    render();
+}
+
+// ==================== 辅助函数 ====================
+function findTransformer(trId) {
+    for (var zi = 0; zi < ZONES.length; zi++) {
+        var zones = appData.zones[ZONES[zi]];
+        if (zones) {
+            for (var ti = 0; ti < zones.length; ti++) {
+                if (zones[ti].id === trId) return zones[ti];
+            }
+        }
+    }
+    return null;
+}
+
+function findCompany(trId, cpId) {
+    var tr = findTransformer(trId);
+    if (tr && tr.companies) {
+        for (var i = 0; i < tr.companies.length; i++) {
+            if (tr.companies[i].id === cpId) return tr.companies[i];
+        }
+    }
+    return null;
+}
+
+function findCompanyById(cpId) {
+    for (var zi = 0; zi < ZONES.length; zi++) {
+        var zones = appData.zones[ZONES[zi]];
+        if (zones) {
+            for (var ti = 0; ti < zones.length; ti++) {
+                var tr = zones[ti];
+                if (tr.companies) {
+                    for (var ci = 0; ci < tr.companies.length; ci++) {
+                        if (tr.companies[ci].id === cpId) {
+                            var r = tr.companies[ci];
+                            return { id: r.id, building: r.building, name: r.name, meter: r.meter, installCap: r.installCap, feeCap: r.feeCap, powerStatus: r.powerStatus, trId: tr.id };
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return null;
+}
+
+function getZoneByTrId(trId) {
+    for (var zi = 0; zi < ZONES.length; zi++) {
+        var zones = appData.zones[ZONES[zi]];
+        if (zones) {
+            for (var ti = 0; ti < zones.length; ti++) {
+                if (zones[ti].id === trId) return ZONES[zi];
+            }
+        }
+    }
+    return 'A';
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId).classList.remove('active');
+}
+
+// 点击模态框外部关闭
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+    overlay.addEventListener('click', function(e) {
+        if (e.target === this) this.classList.remove('active');
+    });
+    var modal = overlay.querySelector('.modal');
+    if (modal) {
+        modal.addEventListener('click', function(e) { e.stopPropagation(); });
+    }
+});
+
+// ==================== 初始化 ====================
+(function init() {
+    try {
+        appData = JSON.parse(JSON.stringify(EMBEDDED_DATA));
+        appData.updateTime = new Date().toLocaleString();
+        render();
+    } catch(e) {
+        console.error('初始化失败:', e.message);
+    }
+})();
+</script>
+
+</body>
+</html>
